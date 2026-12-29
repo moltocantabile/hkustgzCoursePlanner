@@ -22,6 +22,7 @@ export interface Meeting {
 
 export interface Section {
   id: string;
+  classNbr?: string;
   label: string;
   type: string;
   component: string;

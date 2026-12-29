@@ -3,8 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "HKUST(GZ) course planner — modular TypeScript source, bundled into a single-file React app (same-origin vendor assets)",
+  "description": "CourseHelper — HKUST(GZ) web course planner",
   "scripts": {
+    "test": "node --test tests/*.test.mjs",
     "typecheck": "tsc --noEmit",
     "build": "node scripts/build.mjs",
     "build:dev": "node scripts/build.mjs --dev",
@@ -14,5 +15,8 @@
     "@types/react": "^18.3.12",
     "esbuild": "^0.24.0",
     "typescript": "^5.6.3"
+  },
+  "dependencies": {
+    "openid-client": "6.9.1"
   }
 }

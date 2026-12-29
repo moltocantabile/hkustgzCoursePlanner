@@ -204,8 +204,8 @@ export function Timetable({ schedule, coursesById, drag, hover, gridRef, onDragO
   const rightSelAtRef = React.useRef(0);
   const creditSum = React.useMemo(() => scheduleCreditSummary(schedule, coursesById), [schedule, coursesById]);
   const creditTitle = [
-    creditSum.sis.rows.length ? 'SIS / courses.json:\n' + creditSum.sis.rows.map(r => r.code + ' · ' + formatCredits(r.credits) + ' cr').join('\n') : '',
-    creditSum.klms.rows.length ? 'KLMS / courses_klms.json:\n' + creditSum.klms.rows.map(r => r.code + ' · ' + formatCredits(r.credits) + ' cr').join('\n') : ''
+    creditSum.sis.rows.length ? 'SISN\n' + creditSum.sis.rows.map(r => r.code + ' · ' + formatCredits(r.credits) + ' cr').join('\n') : '',
+    creditSum.klms.rows.length ? 'KLMS\n' + creditSum.klms.rows.map(r => r.code + ' · ' + formatCredits(r.credits) + ' cr').join('\n') : ''
   ].filter(Boolean).join('\n\n') || 'No courses in timetable';
   const conflictMap = React.useMemo(() => {
     const m = new Map();

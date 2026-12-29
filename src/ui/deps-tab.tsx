@@ -27,7 +27,7 @@ export function DepsTab({ initialCode, courses, coursesById, catalogMap, names, 
       {!code ? (
         <div className="dep-canvas"><div className="dep-note">Enter a course code to see its prerequisite graph.</div></div>
       ) : !course ? (
-        <div className="warn bad">Unknown course code "{code}" — not found in courses.json or data.json.</div>
+        <div className="warn bad">Course "{code}" is missing from the current schedule and catalog.</div>
       ) : (
         <div>
           <div className="deps-card">

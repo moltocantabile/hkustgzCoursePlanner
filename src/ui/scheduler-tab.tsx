@@ -28,15 +28,15 @@ export function slotLabel(s){
   const range = s.end != null ? (fmtDec(s.start != null ? s.start : s.time) + '–' + fmtDec(s.end)) : fmtDec(s.time);
   return DAY_NAMES[s.day] + ' ' + range;
 }
-export function CourseCombo({ value, courses, used, onChange, inputRef }){
+export function CourseCombo({ value, courses, used, onChange }){
   const [q, setQ] = React.useState('');
   const [open, setOpen] = React.useState(false);
   const boxRef = React.useRef(null);
-  const inputRef2 = React.useRef(null);
+  const inputRef = React.useRef(null);
   const [rect, setRect] = React.useState(null);
   const selected = courses.find(c => c.code === value) || null;
   function measure(){
-    const el = (inputRef && inputRef.current) || inputRef2.current;
+    const el = inputRef.current;
     if (el) setRect(el.getBoundingClientRect());
   }
   function openList(){
@@ -64,7 +64,6 @@ export function CourseCombo({ value, courses, used, onChange, inputRef }){
     if (!query) return avail.slice().sort((a, b) => a.code.localeCompare(b.code));
     return searchCourses(avail, query);
   }, [courses, used, value, q]);
-  const inputEl = inputRef || inputRef2;
   const listBox = open && rect ? (
     <div className="combo-list fixed" style={{ left: rect.left, top: rect.bottom + 4, width: rect.width }}>
       {list.map(c => (
@@ -80,7 +79,7 @@ export function CourseCombo({ value, courses, used, onChange, inputRef }){
   ) : null;
   return (
     <div className="combo" ref={boxRef}>
-      <input ref={inputEl} value={open ? q : (selected ? selected.code + '  ' + selected.name : q)}
+      <input ref={inputRef} value={open ? q : (selected ? selected.code + '  ' + selected.name : q)}
         placeholder="Search course code / name"
         spellCheck={false}
         onFocus={openList}
@@ -94,7 +93,7 @@ export function CourseCombo({ value, courses, used, onChange, inputRef }){
     </div>
   );
 }
-export function SchedCourseRow({ item, courses, used, mode, onChange, onRemove, inputRef }){
+export function SchedCourseRow({ item, courses, used, mode, onChange, onRemove }){
   const [day, setDay] = React.useState(1);
   const [time, setTime] = React.useState(9);
   const [slot, setSlot] = React.useState('');
@@ -148,7 +147,7 @@ export function SchedCourseRow({ item, courses, used, mode, onChange, onRemove, 
         </div>
         <div className="sched-radio-body">
       <div className="sched-row-top">
-        <CourseCombo value={item.code} courses={courses} used={used} onChange={(code) => onChange(Object.assign({}, item, { code: code, times: [], sections: [], all: false, enabled: true }))} inputRef={inputRef} />
+        <CourseCombo value={item.code} courses={courses} used={used} onChange={(code) => onChange(Object.assign({}, item, { code: code, times: [], sections: [], all: false, enabled: true }))} />
         <button className="sbtn rm icon" title="Remove course" aria-label="Remove course" onClick={onRemove}><TrashIcon /></button>
       </div>
       <div className="sched-row-times">
@@ -202,18 +201,22 @@ export function fmtHours(n){
   const x = Math.round(Number(n) * 10) / 10;
   return (x % 1 === 0 ? String(x.toFixed(0)) : String(x)) + 'h';
 }
-export function SchedulerTab({ courses, coursesById, onApply, focusTick, planner, onPlannerChange, lockedSchedule, blockedPeriods, containsSlots, onContainsChange }){
+export function SchedulerTab({ courses, coursesById, onApply, planner, onPlannerChange, lockedSchedule, blockedPeriods, containsSlots, onContainsChange }){
   const mode = planner.mode;
   const items = planner.items;
   const rank = planner.rank || 'even';
   const [result, setResult] = React.useState(null);
+  const pending = React.useRef(null);
+  React.useEffect(() => {
+    setResult(null);
+    setBusy(false);
+    return () => clearTimeout(pending.current);
+  }, [courses, items, lockedSchedule, blockedPeriods, mode]);
   const [busy, setBusy] = React.useState(false);
   const [filterSlots, setFilterSlots] = React.useState([]);
   const [fDay, setFDay] = React.useState(1);
   const [fStart, setFStart] = React.useState(START_HOUR);
   const [fEnd, setFEnd] = React.useState(START_HOUR + 1);
-  const firstRef = React.useRef(null);
-  React.useEffect(() => { if (focusTick && firstRef.current) firstRef.current.focus(); }, [focusTick]);
   const used = {};
   items.forEach(it => { if (it.code) used[it.code] = true; });
   function setMode(next){ onPlannerChange(Object.assign({}, planner, { mode: next })); }
@@ -227,7 +230,6 @@ export function SchedulerTab({ courses, coursesById, onApply, focusTick, planner
       const next = typeof updater === 'function' ? updater(cur) : updater;
       return Object.assign({}, prev, { items: next });
     });
-    setResult(null);
   }
   function loadCurrent(){
     const seen = {};
@@ -239,12 +241,11 @@ export function SchedulerTab({ courses, coursesById, onApply, focusTick, planner
     });
     if (!next.length) next.push({ id: uid(), code: '', times: [], sections: [], all: false, enabled: true });
     setItems(next);
-    setResult(null);
   }
   function generate(){
     setBusy(true);
     setResult(null);
-    setTimeout(() => {
+    pending.current = setTimeout(() => {
       const reqs = items.filter(it => it.code && it.enabled !== false).map(it => mode === 'course'
         ? { code: it.code, times: [], sections: it.all ? [] : (it.sections || []) }
         : { code: it.code, times: it.times || [], sections: [] });
@@ -309,10 +310,9 @@ export function SchedulerTab({ courses, coursesById, onApply, focusTick, planner
       ) : null}
       <div className="sched-help">{help}</div>
       <div className="sched-rows">
-        {items.map((it, i) => (
+        {items.map(it => (
           <SchedCourseRow key={it.id} item={it} courses={courses} used={used} mode={mode}
-            inputRef={i === 0 ? firstRef : null}
-            onChange={(next) => setItems(prev => prev.map(x => x.id === it.id ? next : x))}
+              onChange={(next) => setItems(prev => prev.map(x => x.id === it.id ? next : x))}
             onRemove={() => setItems(prev => prev.filter(x => x.id !== it.id))} />
         ))}
         <button className="sched-add" onClick={() => setItems(prev => prev.concat([{ id: uid(), code: '', times: [], sections: [], enabled: true }]))}>+ Add course</button>

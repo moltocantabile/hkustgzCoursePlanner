@@ -20,18 +20,22 @@ export function CartIcon(){
   );
 }
 export function groupCart(schedule, coursesById){
-  const map = {};
+  const map = new Map();
   (schedule || []).forEach(en => {
     if (!en || !en.course) return;
-    if (!map[en.course]){
-      const c = coursesById && coursesById[en.course];
-      map[en.course] = { code: en.course, name: c ? c.name : '', credits: c ? (Number(c.credits) || 0) : 0, klms: !!(c && c.klms), entries: [] };
+    const c = coursesById?.[en.course];
+    if (!map.has(en.course)){
+      map.set(en.course, {
+        code: en.course, name: c?.name || '', credits: Number(c?.credits) || 0, klms: !!c?.klms,
+        system: c?.cartSystem || (c?.klms ? 'klms' : 'sisn'), entries: []
+      });
     }
-    map[en.course].entries.push(en);
+    const section = c?.sections?.find(s => s.id === en.section);
+    map.get(en.course).entries.push({ ...en, classNbr: section?.classNbr });
   });
-  return Object.keys(map).sort().map(k => map[k]);
+  return [...map.values()].sort((a, b) => a.code.localeCompare(b.code));
 }
-export function CartFab({ schedule, coursesById, open, onToggle, onClose, onOpenCourse, onRemoveSection, onRemoveCourse }){
+export function CartFab({ schedule, coursesById, open, onToggle, onClose, onOpenCourse, onRemoveSection, onRemoveCourse, onSchoolCart }){
   const wrapRef = React.useRef(null);
   const [cartTab, setCartTab] = React.useState('sis');
   const groups = React.useMemo(() => groupCart(schedule, coursesById), [schedule, coursesById]);
@@ -84,6 +88,7 @@ export function CartFab({ schedule, coursesById, open, onToggle, onClose, onOpen
               </div>
             ))}
           </div>
+          {!!groups.length && <button className="hbtn primary school-cart" onClick={onSchoolCart}>School carts &amp; class numbers</button>}
         </div>
       ) : null}
       <button className="cart-fab" onClick={onToggle} title="View selected courses" aria-label="Selected courses">

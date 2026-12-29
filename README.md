@@ -1,221 +1,107 @@
-# HKUST SIS Course Planner
+# CourseHelper for HKUST(GZ)
 
-A single-page React course planner for HKUST(GZ): search courses, drag sections onto a
-timetable, auto-generate conflict-free schedules, inspect prerequisite graphs, and push
-your timetable to the SISN / KLMS course cart.
+CourseHelper is a static web app for planning a timetable from the school's
+[Class Schedule & Quota](https://sisn.hkust-gz.edu.cn/cq). You can search,
+compare sections and build a plan without an account or token.
 
-This repository contains a **modular TypeScript source tree** (`src/`) that is compiled
-by `npm run build` into a static app in `dist/`: `index.html` references an external
-`app.js` (the bundle) and `styles.css` (the app CSS), so the built page is not a single
-monolithic file. All runtime libraries (React, React-DOM and React Flow) are vendored in
-`dist/vendor/` and loaded same-origin — no CDN at runtime.
-The old monolithic `backup.html` at the repo root is kept as a frozen legacy fallback —
-do not edit it; `src/` is the source of truth.
+## Run locally
 
----
+Use Node 22.18+ or Node 24 and npm.
 
-## Features
-
-- **Search** by course code / name / description, with filters (UG / PG / TPG / RPG,
-  subject, credits, day, time slot, instructor, availability, conflicts, sections,
-  tutorial/lab, has-prerequisite).
-- **Course detail** with sections grouped by component (Lecture / Tutorial / Lab), class
-  times, rooms, instructors (hover for profile popup) and prerequisite / corequisite chips.
-- **Timetable grid** (Mon–Fri, 08:00–21:00) with drag-and-drop of sections, live conflict
-  detection (time / room / instructor), hover tooltips, right-click section switching,
-  left-drag to block periods, right-drag to filter generated plans, and PNG export with
-  full course details.
-- **Cross-section dragging**: when enabled, drag a course from search or from the grid and
-  drop it on any official section time; overlays show each section in a different colour.
-- **Auto Scheduler**: Time-first (pick clock times) and Course-first (pick a class time or
-  *All sections*) modes, evenness / walking-distance ranking, day-window filters, blocked
-  periods, "Load current", and unlimited candidate plans (shown with a filter panel).
-- **Dependency graph**: a real tokenizer + AST parser for prerequisite text (no naive
-  `includes()` matching), rendered with React Flow (draggable nodes, zoom, click-to-jump),
-  with an SVG fallback when React Flow is unavailable.
-- **Local persistence**: schedule, planner settings, blocked/filter periods, and cross-drag
-  toggle are saved to `localStorage`; export/import a JSON backup.
-- **API loading**: loads catalog (`data`), SISN and KLMS courses through a Cloudflare
-  Workers proxy; configurable URL, TOKEN and TERM_ID (e.g. `2610` = 2026-27 Fall).
-- **Add to system cart**: posts the timetable's section IDs to the SISN / KLMS course cart
-  through a second Workers endpoint. Courses present in both systems count as SIS but keep
-  their KLMS section data and are added via the KLMS cart.
-
----
-
-## Project layout
-
-```
-src/
-  main.tsx                 Entry point: ReactDOM.createRoot(...).render(<App />)
-  globals.d.ts             window.React / ReactDOM / ReactFlow type declarations
-  types.ts                 Core model types (Course, Section, Meeting, Entry, AstNode, ...)
-  constants.ts             Grid constants, day names, storage keys, code regex
-  utils.ts                 normCode / time formatting / colours / uid / summaryOf
-  state.ts                 Planner + API config persistence (localStorage), hydrateSchedule
-  styles.css               All app CSS (built out to dist/styles.css)
-  data/
-    catalog.ts             buildCatalog(raw data.json records)
-    normalizer.ts          courses.json / courses_klms.json -> app model, mergeCourses
-    api.ts                 Workers API query (fetchApiPayload) and add-to-cart (addToSystemCart)
-  schedule/
-    sections.ts            Section grouping, companion pairing, courseBundles, credit summary
-    conflict.ts            Time / room / instructor overlap detection
-    drag.ts                Calendar pointer maths + drag-target overlays
-    scheduler.ts           Backtracking schedule generator + evenness/distance scoring
-  deps/
-    parser.ts              Prerequisite tokenizer + recursive-descent AST parser
-    graph.ts               Dependency AST -> React Flow node/edge layout
-  ui/
-    app.tsx                App shell, header, data loading, drag state, save/export
-    load.tsx               Loading / manual file-load screens
-    search.tsx             Search, filters, course cards, course detail, section cards
-    timetable.tsx          Timetable grid, drag preview, export image
-    scheduler-tab.tsx      Auto Scheduler UI
-    deps-tab.tsx           Dependency graph tab
-    deps-graph.tsx         React Flow components (+ SVG fallback)
-    cart.tsx               Floating cart, toasts
-    api-modal.tsx          API configuration modal
-
-build/
-  template.html            HTML shell used by the build (vendor scripts + placeholders)
-
-scripts/
-  build.mjs                The build pipeline (see below)
-  vendor.mjs               Re-downloads the pinned libraries into vendor/
-
-vendor/
-  react.production.min.js  React 18.3.1 UMD (same-origin, used by dist and backup.html)
-  react-dom.production.min.js  ReactDOM 18.3.1 UMD
-  reactflow.umd.js         @xyflow/react 12.3.5 UMD
-  reactflow.style.css      React Flow stylesheet
-  babel.min.js             Babel standalone (in-browser JSX for the legacy backup.html)
+```sh
+npm ci
+npm test
+npm run build
+npx serve dist --listen tcp://127.0.0.1:3000
 ```
 
----
+Open [the planner](http://127.0.0.1:3000/). Any static HTTP server can serve
+`dist/`. No course datasets are included in the build.
 
-## Data sources
+## Plan a term
 
-| File / API type | Contents |
-| --- | --- |
-| `courses.json` | SISN course sections (decrypted payload of `pageCourseSupermarketCourse`) |
-| `data.json` | Catalog: descriptions, prerequisites, corequisites, equivalents |
-| `courses_klms.json` | KLMS sections (PE / general-education courses), optional |
-| API `data` | Catalog from `pcc.hkust-gz.edu.cn` via the Workers proxy |
-| API `sisn` | SISN sections via the Workers proxy |
-| API `klms` | KLMS sections via the Workers proxy |
+1. CourseHelper opens your saved term or the school's default published term.
+   To change or refresh it, open **School SSO & data**, choose a term and click
+   **Load schedule**. Only terms published by the school can load.
+2. Search by code, title or description. Inspect section times, rooms, instructors
+   and prerequisites. Drag sections to the grid or use their add buttons.
+3. Right-click a block to switch sections. Drag on empty time to block periods or
+   right-drag to filter plans. Cross-section dragging shows alternative slots.
+4. In **Auto Scheduler**, use **Load current** or enter courses and times.
+   Compare plans by evenness or walking distance. **Dependencies** shows
+   prerequisite relationships.
+5. Open **Selected courses → School carts & class numbers**. Use **Course
+   Market** in the browser profile where you signed in to [SISN](https://sisn.hkust-gz.edu.cn/).
+   The link includes only the loaded term. If SISN asks you to sign in, check
+   the term again after login.
+6. Put both windows side by side. Drag a class number into **Class Nbr** or
+   click to copy the number and paste it there. Search, choose all matching
+   sections and click **Add to Cart** in SISN. See [the university's guide,
+   questions 7–8](https://ars.hkust-gz.edu.cn/programs-courses/guides-on-course-registration/faq-ug-validation/).
+   KLMS sections are listed separately for entry in [KLMS](https://klms.hkust-gz.edu.cn/).
+   Use **Review cart** to check your changes. Enrollment is a separate step.
 
-Opening the app over HTTP auto-loads `courses.json` / `data.json` / `courses_klms.json`
-from the same folder. Opening it via `file://` shows the manual file picker instead.
-The header has three extra load buttons for replacing any of the two custom JSON datasets.
+The school manages its own session. CourseHelper cannot see whether you
+are signed in or whether SISN added a class. Opening a link, copying or
+dragging a number leaves the cart unchanged.
 
----
+The browser saves the timetable, planner settings, blocked periods and filters
+locally. **Export** and **Import** move plans as JSON. Sections missing from a
+different term or data source stay in the save until their data returns.
+**Clear timetable** also clears those sections after confirmation.
 
-## Running
+## Course data
 
-### Pre-built static page
+- The browser requests public SISN and KLMS schedules directly without cookies.
+  A KLMS outage still allows SISN planning. The header shows the active source.
+  The public loader rejects incomplete pages and sections from other terms.
+- If SISN cannot load at startup, **Retry** requests the live schedule again.
+  **School SSO & data** lets you select another term or use **Load JSON files**.
+  A failed refresh leaves the current schedule intact.
+- For custom data, load a SISN or KLMS course array first. You can then add
+  a catalog array for records beyond the current term. For overlapping course
+  codes, KLMS provides the sections and cart destination. Files stay in memory.
 
-```bash
-npm run build        # -> dist/ (index.html + app.js + styles.css, no CDN)
+## Optional CourseHelper sign-in
+
+The default build uses the school portals for authentication. To display a
+verified account name inside CourseHelper, obtain an HKUST(GZ) public browser
+client for the [campus OpenID provider](https://sso.hkust-gz.edu.cn/.well-known/openid-configuration).
+It needs authorization code flow with S256 PKCE, the `openid profile` scopes,
+and browser access from the deployment origin to discovery, token and signing-key
+endpoints. Register the exact HTTPS page URL including the path and trailing
+slash, for example `https://example.org/CourseHelper/`.
+
+```sh
+HKUST_SSO_CLIENT_ID=your-public-client-id npm run build
 ```
 
-Open `dist/index.html` in a browser. The page loads its bundle from `dist/app.js`, the
-app CSS from `dist/styles.css`, and React, React-DOM and React Flow from `dist/vendor/` —
-all same-origin, so no internet connection is needed for the runtime libraries. Over
-HTTP it auto-loads the three JSON files; over `file://` use the manual loader.
+Use only the assigned public client ID. Never put a client secret in this build.
+The app checks the callback state, nonce and ID token signature. It keeps only
+the display name and expiry in memory. Reloading or signing out of CourseHelper
+clears that display. School portal sessions remain separate. This identity
+flow grants no SISN or KLMS cart or enrollment access.
 
-### Development
+### Legacy Worker integration
 
-```bash
-npm install          # typescript, esbuild, @types/react
-npm run typecheck    # tsc --noEmit only
-npm run vendor       # (re)downloads the pinned runtime libraries into vendor/
-npm run build:dev    # dist/index.html with an unminified bundle
-```
+**Manual Worker API** supports existing installations. A successful Worker load
+keeps the manual token and student ID in tab storage and saves nonsecret settings
+locally. Older persistent credentials migrate to the tab. Use **Forget token and ID**
+to clear them. There are no automatic Worker requests.
 
-Both build modes produce the same `dist/` layout (`index.html` + external `app.js` +
-`styles.css` + `vendor/`); the difference is only whether `app.js` is minified.
+**Use only trusted endpoints.** The legacy protocol sends the manual token in
+the request URL, which may be logged. Cart and enrollment buttons appear when
+a token is supplied and require confirmation. The app never forwards its
+OpenID tokens to Workers.
 
-### GitHub Pages
+## Development and deployment
 
-The repository includes a GitHub Actions workflow (`.github/workflows/pages.yml`) that
-on every push to `main` (or via manual `workflow_dispatch`) runs
-`npm ci` → `npm run typecheck` → `npm run build` and publishes `dist/` to GitHub Pages.
-
-The build copies `courses.json`, `data.json`, `courses_klms.json` and the `vendor/`
-runtime files into `dist/`, so the published site auto-loads the datasets and needs no
-CDN, exactly like a local HTTP server.
-
-To enable it, in the GitHub repo settings select
-**Settings → Pages → Build and deployment → Source: GitHub Actions** once. The workflow
-needs `package-lock.json` (committed) so `npm ci` installs reproducibly.
-
-### Vercel
-
-`vercel.json` at the repo root deploys the same build as a static site:
-
-- Import this repository in the Vercel dashboard (or run `vercel` CLI from the repo
-  root). No framework preset is required — Vercel runs `npm ci` → `npm run build`
-  (`vercel.json` sets `installCommand` / `buildCommand` / `outputDirectory`) and serves
-  `dist/`.
-- Every push to `main` triggers a production deployment automatically. Preview
-  deployments are created for pull requests.
-- The build output is fully self-contained (data JSONs + `vendor/` runtimes are copied
-  into `dist/`), so the deployed site needs no CDN and auto-loads its datasets over
-  HTTP.
-
----
-
-## Build pipeline
-
-`node scripts/build.mjs` (also invoked via `npm run build`):
-
-1. **TypeScript check** — `tsc --noEmit` type-checks `src/` against `tsconfig.json`
-   (`jsx: react-jsx`, `strict: false`, no emit).
-2. **Bundle** — `esbuild` bundles `src/main.tsx` into one IIFE.
-   - JSX is compiled with the classic factory (`window.React.createElement`,
-     `window.React.Fragment`), so the bundle keeps using the vendored UMD globals — no
-     bundling of React itself, matching the original app's runtime architecture.
-   - Prod build is minified; dev build (`--dev`) is not. No obfuscation.
-3. **Assemble** — writes `dist/index.html` from `build/template.html` with a
-   `<link>` to `dist/styles.css` and a `<script>` to `dist/app.js` (no inlining), plus
-   script/link tags pointing at `dist/vendor/` (React, React-DOM, `@xyflow/react`);
-   Babel-in-browser is no longer needed at runtime.
-4. **Copy assets** — copies the three JSON datasets and the four runtime files
-   (React, React-DOM, React Flow JS + CSS) into `dist/`, keeping the page fully
-   same-origin. Re-run `npm run vendor` to refresh the pinned vendor files.
-
-The build requires `node_modules`; run `npm install` first.
-
----
-
-## Manual verification checklist
-
-The project is verified by hand (no automated test suite by design). After a rebuild,
-check at least:
-
-1. Load data: HTTP auto-load and `file://` manual load; the three header load buttons;
-   the API modal (URL / TOKEN / TERM) and the auto-load-on-startup with a token.
-2. Search + filters (UG/PG chips, subject, credits, day, time, instructor).
-3. Timetable: drag a section, watch the preview + conflict overlay, drop it; hover tooltip;
-   right-click a block to switch sections; left-drag block / right-drag filter periods.
-4. Cross-section dragging toggle: drag a course from search onto a section time; each
-   section overlay gets a different tint; overlapping overlays split vertically.
-5. Auto Scheduler: Time-first and Course-first modes, All sections, ranking toggles,
-   Load current, day-window filters, apply a plan (should add/replace only the requested
-   courses), Generate with KLMS courses present.
-6. Dependency graph: parse `(COMP1021 OR COMP1022) AND MATH1013`, jump via node clicks.
-7. Export image; Save / Export / Import; Add to system cart (SIS vs KLMS split).
-
----
-
-## Notes
-
-- The TOKEN is stored in `localStorage` (same as the old proxy settings key, migrated
-  automatically) and sent as a URL query parameter to the Workers endpoints.
-- The Workers API returns only the first page (`pageSize: 1000`); very large datasets
-  may be incomplete.
-- The prod bundle is minified — use `npm run build:dev` when investigating issues,
-  then reproduce against `dist/index.html`.
-- `backup.html` at the repo root is the legacy monolithic app and is intentionally left
-  unchanged so the project always has a working fallback.
+- Edit `src/`. The build type-checks TypeScript, bundles with esbuild and copies
+  the HTML, CSS and vendored React, React DOM and React Flow into `dist/`.
+  `npm run build:dev` keeps the bundle readable. `backup.html` is the legacy copy.
+- `npm test` runs offline tests for public feeds, normalization, storage, Worker
+  responses and a simulated OpenID provider. It makes no real enrollment requests.
+- For GitHub Pages, select **GitHub Actions** as the Pages source. The workflow
+  tests, builds and publishes `dist/` on pushes to `main` or manual dispatch.
+  Vercel uses `vercel.json`. For a registered client, set `HKUST_SSO_CLIENT_ID`
+  as a GitHub Actions repository variable or Vercel build environment variable.
